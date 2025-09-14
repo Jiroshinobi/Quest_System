@@ -1,0 +1,480 @@
+// ======================================================================
+// QUEST SYSTEM - JASS Clásico (Corregido)
+// ======================================================================
+
+// ---------- Función para quitar cooldown con timer ----------
+function Quest_RemoveCooldown takes nothing returns nothing
+    local timer t
+    local integer handleId
+    local integer i
+    
+    set t = GetExpiredTimer()
+    set handleId = GetHandleId(t)
+    set i = 1
+    
+    // Buscar qué jugador corresponde a este timer
+    loop
+        exitwhen i > 10
+        if handleId == udg_integers21[i] then  // Usar array de integers para handle IDs
+            set udg_booleans02[i] = false
+            call DisplayTextToForce(GetForceOfPlayer(Player(i-1)), udg_strings01[7] + "El tiempo ha expirado, puedes obtener nueva Quest.|r")
+            call DestroyTimer(t)
+            set udg_integers21[i] = 0  // Limpiar el handle ID
+            exitwhen true
+        endif
+        set i = i + 1
+    endloop
+    
+    set t = null
+endfunction
+
+// ---------- Mensaje inicial y habilitación de triggers ----------
+function Trig_Quest_System_Message_Actions takes nothing returns nothing
+    call EnableTrigger(udg_trigger190) // -Q
+    call EnableTrigger(udg_trigger191) // -M
+    call EnableTrigger(udg_trigger192) // -C
+    call EnableTrigger(udg_trigger189) // -S
+    call TriggerSleepAction(80.)
+    call DisplayTextToForce(bj_FORCE_ALL_PLAYERS,udg_strings01[7] + "[Quest System] Si quieres ver los comandos de Quest, tipea -CMD")
+endfunction
+
+// ---------- -CMD ----------
+function Trig_Qcmds_Actions takes nothing returns nothing
+    call DisplayTextToForce(GetForceOfPlayer(GetTriggerPlayer()),udg_strings01[10] + "Quest commands:|r -Q, -C, -S, -M")
+endfunction
+
+// ---------- -S (status de aliados) ----------
+function Trig_Quest_Status_Command_Enum takes nothing returns nothing
+    local player trg
+    local player p
+    local integer id
+    
+    set trg = GetTriggerPlayer()
+    set p = GetEnumPlayer()
+    set id = GetPlayerId(p) + 1
+    
+    if (GetPlayerSlotState(p) == PLAYER_SLOT_STATE_PLAYING) and IsPlayerAlly(p, trg) then
+        call DisplayTextToForce(GetForceOfPlayer(trg), udg_strings01[id] + GetPlayerName(p) + udg_strings01[10] + (" has " + I2S(udg_integers20[id]) + " quests completed and " + I2S(udg_integers19[id]) + " quest points."))
+    endif
+endfunction
+
+function Trig_Quest_Status_Command_Actions takes nothing returns nothing
+    call ForForce(bj_FORCE_ALL_PLAYERS, function Trig_Quest_Status_Command_Enum)
+endfunction
+
+// ---------- -Q (obtener quest aleatoria del 1 al 10) ----------
+function Trig_Quest_Command_Actions takes nothing returns nothing
+    local player p
+    local integer pid
+    local integer q
+    
+    set p = GetTriggerPlayer()
+    set pid = GetPlayerId(p) + 1
+    
+    if udg_booleans02[pid] == true then
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + "Debes esperar para obtener una nueva Quest.")
+        return
+    endif
+    if udg_integers07[pid] >= 1 then
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + "Ya tienes una Quest! Usa -M para ver tu progreso.|r")
+        return
+    endif
+    if IsUnitAliveBJ(udg_units01[pid]) == false then
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + "Tu héroe está muerto o no tienes héroe.|r")
+        return
+    endif
+
+    // Generar quest aleatoria del 1 al 10
+    set q = GetRandomInt(1, 10)
+    set udg_integers07[pid] = q
+    
+    // Asignar quest y resetear progreso
+    if (q == 1) then
+        set udg_integers08[pid] = 0
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + "You got a quest: kill 15 animals.|r")
+    elseif (q == 2) then
+        set udg_integers10[pid] = 0
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + "You got a quest: kill 100 zombies from waves.|r")
+    elseif (q == 3) then
+        set udg_integers11[pid] = 0
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + "You got the hardest quest: destroy a zombie tower (many extra points).|r")
+    elseif (q == 4) then
+        set udg_integers12[pid] = 0
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + "You got a quest: cast 5 abilities.|r")
+    elseif (q == 5) then
+        set udg_integers13[pid] = 0
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + "You got a quest: train 8 units.|r")
+    elseif (q == 6) then
+        set udg_integers14[pid] = 0
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + "You got a quest: kill 5 frogs.|r")
+    elseif (q == 7) then
+        set udg_integers15[pid] = 0
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + "You got a quest: kill 5 stags.|r")
+    elseif (q == 8) then
+        set udg_integers16[pid] = 0
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + "You got a quest: kill 5 raccoons.|r")
+    elseif (q == 9) then
+        set udg_integers17[pid] = 0
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + "You got a quest: kill 5 rabbits.|r")
+    elseif (q == 10) then
+        set udg_integers18[pid] = 0
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + "You got a quest: sell 4 items to the shop.|r")
+    endif
+    
+    // Pequeño cooldown para evitar spam
+    set udg_booleans02[pid] = true
+    call TriggerSleepAction(5.)
+    set udg_booleans02[pid] = false
+endfunction
+
+// ---------- -M (mostrar progreso de tu quest) ----------
+function Trig_Myquest_Command_Actions takes nothing returns nothing
+    local player p
+    local integer pid
+    local integer q
+    
+    set p = GetTriggerPlayer()
+    set pid = GetPlayerId(p) + 1
+    set q = udg_integers07[pid]
+
+    if IsUnitAliveBJ(udg_units01[pid]) == false then
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + "Your hero is dead or you don't have a hero.|r")
+        return
+    endif
+
+    if q == 0 then
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + "You don't have a quest! Type -Q to get a quest.")
+    elseif q == 1 then
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + ("Your quest: kill 15 animals. Progress: " + I2S(udg_integers08[pid]) + "/15."))
+    elseif q == 2 then
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + ("Your quest: kill 100 zombies from waves. Progress: " + I2S(udg_integers10[pid]) + "/100."))
+    elseif q == 3 then
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + ("Your quest: destroy a zombie tower. Progress: " + I2S(udg_integers11[pid]) + "/1."))
+    elseif q == 4 then
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + ("Your quest: cast 5 abilities. Progress: " + I2S(udg_integers12[pid]) + "/5."))
+    elseif q == 5 then
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + ("Your quest: train 8 units. Progress: " + I2S(udg_integers13[pid]) + "/8."))
+    elseif q == 6 then
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + ("Your quest: kill 5 frogs. Progress: " + I2S(udg_integers14[pid]) + "/5."))
+    elseif q == 7 then
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + ("Your quest: kill 5 stags. Progress: " + I2S(udg_integers15[pid]) + "/5."))
+    elseif q == 8 then
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + ("Your quest: kill 5 raccoons. Progress: " + I2S(udg_integers16[pid]) + "/5."))
+    elseif q == 9 then
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + ("Your quest: kill 5 rabbits. Progress: " + I2S(udg_integers17[pid]) + "/5."))
+    elseif q == 10 then
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + ("Your quest: sell 4 items to the shop. Progress: " + I2S(udg_integers18[pid]) + "/4."))
+    endif
+endfunction
+
+// ---------- -C (cancelar quest, con cooldown mejorado) ----------
+function Trig_Quest_cancel_command_Actions takes nothing returns nothing
+    local player p
+    local integer pid
+    local timer t
+    
+    set p = GetTriggerPlayer()
+    set pid = GetPlayerId(p) + 1
+    
+    if udg_integers07[pid] == 0 then
+        call DisplayTextToForce(GetForceOfPlayer(p), udg_strings01[7] + "No tienes ninguna Quest!|r")
+    else
+        call DisplayTextToForce(bj_FORCE_ALL_PLAYERS, udg_strings01[pid] + GetPlayerName(p) + udg_strings01[7] + " ha cancelado su Quest.")
+        set udg_integers07[pid] = 0
+        set udg_booleans02[pid] = true
+        
+        // Usar timer en lugar de sleep para el cooldown
+        set t = CreateTimer()
+        set udg_integers21[pid] = GetHandleId(t)  // Guardar handle ID como integer
+        call TimerStart(t, 60.0, false, function Quest_RemoveCooldown)
+    endif
+endfunction
+
+// ---------- FUNCIONES DE RECOMPENSA ----------
+function Quest_GiveReward_Normal takes nothing returns nothing
+    local player p
+    local integer pid
+    local integer qp
+    
+    set p = GetOwningPlayer(GetKillingUnit()) // o el jugador apropiado según contexto
+    set pid = GetPlayerId(p) + 1
+    set qp = GetRandomInt(150, 250)
+    
+    call DisplayTextToForce(bj_FORCE_ALL_PLAYERS, udg_strings01[pid] + GetPlayerName(p) + (udg_strings01[7] + (" has succesfully completed a quest and received 1000 gold, 1000 lumber and " + I2S(qp) + " quest points.")))
+    call AdjustPlayerStateBJ(1000, p, PLAYER_STATE_RESOURCE_GOLD)
+    call AdjustPlayerStateBJ(1000, p, PLAYER_STATE_RESOURCE_LUMBER)
+    set udg_integers19[pid] = udg_integers19[pid] + qp
+    set udg_integers20[pid] = udg_integers20[pid] + 1
+    set udg_integers07[pid] = 0 // limpiar quest actual
+endfunction
+
+function Quest_GiveReward_Hard takes nothing returns nothing
+    local player p
+    local integer pid
+    
+    set p = GetOwningPlayer(GetKillingUnit())
+    set pid = GetPlayerId(p) + 1
+    
+    call DisplayTextToForce(bj_FORCE_ALL_PLAYERS, udg_strings01[pid] + GetPlayerName(p) + (udg_strings01[7] + " has succesfully completed the HARDEST quest and received 10000 gold, 10000 lumber and 2000 quest points."))
+    call AdjustPlayerStateBJ(10000, p, PLAYER_STATE_RESOURCE_GOLD)
+    call AdjustPlayerStateBJ(10000, p, PLAYER_STATE_RESOURCE_LUMBER)
+    set udg_integers19[pid] = udg_integers19[pid] + 2000
+    set udg_integers20[pid] = udg_integers20[pid] + 1
+    set udg_integers07[pid] = 0 // limpiar quest actual
+endfunction
+
+function Quest_GiveReward_Pawn takes nothing returns nothing
+    local player p
+    local integer pid
+    local integer qp
+    
+    set p = GetOwningPlayer(GetTriggerUnit())
+    set pid = GetPlayerId(p) + 1
+    set qp = GetRandomInt(200, 300)
+    
+    call DisplayTextToForce(bj_FORCE_ALL_PLAYERS, udg_strings01[pid] + GetPlayerName(p) + (udg_strings01[7] + (" has succesfully completed a quest and received 2000 gold, 2000 lumber and " + I2S(qp) + " quest points.")))
+    call AdjustPlayerStateBJ(2000, p, PLAYER_STATE_RESOURCE_GOLD)
+    call AdjustPlayerStateBJ(2000, p, PLAYER_STATE_RESOURCE_LUMBER)
+    set udg_integers19[pid] = udg_integers19[pid] + qp
+    set udg_integers20[pid] = udg_integers20[pid] + 1
+    set udg_integers07[pid] = 0 // limpiar quest actual
+endfunction
+
+// ---------- EVENTOS DE JUEGO ----------
+function Quest_OnUnitDeath takes nothing returns nothing
+    local unit u
+    local unit k
+    local player pk
+    local integer pid
+    local integer q
+    local integer ut
+    local player pu
+    
+    set u = GetDyingUnit()
+    set k = GetKillingUnit()
+    
+    if k == null then
+        set u = null
+        return
+    endif
+    
+    set pk = GetOwningPlayer(k)
+    set pid = GetPlayerId(pk) + 1
+    set q = udg_integers07[pid]
+    set ut = GetUnitTypeId(u)
+    set pu = GetOwningPlayer(u)
+
+    // q==1 animales neutrales (types: n00A frog, n009 raccoon, n008 stag, n00H rabbit)
+    if (q == 1) and (pu == Player(15)) and (ut == 'n00A' or ut == 'n009' or ut == 'n008' or ut == 'n00H') then
+        set udg_integers08[pid] = udg_integers08[pid] + 1
+        if udg_integers08[pid] >= 15 then
+            call Quest_GiveReward_Normal()
+        endif
+    endif
+
+    // q==6 frogs
+    if (q == 6) and (pu == Player(15)) and (ut == 'n00A') then
+        set udg_integers14[pid] = udg_integers14[pid] + 1
+        if udg_integers14[pid] >= 5 then
+            call Quest_GiveReward_Normal()
+        endif
+    endif
+
+    // q==7 stags
+    if (q == 7) and (pu == Player(15)) and (ut == 'n008') then
+        set udg_integers15[pid] = udg_integers15[pid] + 1
+        if udg_integers15[pid] >= 5 then
+            call Quest_GiveReward_Normal()
+        endif
+    endif
+
+    // q==9 rabbits
+    if (q == 9) and (pu == Player(15)) and (ut == 'n00H') then
+        set udg_integers17[pid] = udg_integers17[pid] + 1
+        if udg_integers17[pid] >= 5 then
+            call Quest_GiveReward_Normal()
+        endif
+    endif
+
+    // q==8 raccoons
+    if (q == 8) and (pu == Player(15)) and (ut == 'n009') then
+        set udg_integers16[pid] = udg_integers16[pid] + 1
+        if udg_integers16[pid] >= 5 then
+            call Quest_GiveReward_Normal()
+        endif
+    endif
+
+    // q==2 zombies de oleadas (owner jugador 11), no estructuras
+    if (q == 2) and (pu == Player(11)) and (IsUnitType(u, UNIT_TYPE_STRUCTURE) == false) then
+        set udg_integers10[pid] = udg_integers10[pid] + 1
+        if udg_integers10[pid] >= 100 then
+            call Quest_GiveReward_Normal()
+        endif
+    endif
+
+    // q==3 torre zombie específica
+    if (q == 3) and (pu == Player(11)) and (ut == 'h01O') then
+        set udg_integers11[pid] = udg_integers11[pid] + 1
+        if udg_integers11[pid] >= 1 then
+            call Quest_GiveReward_Hard()
+        endif
+    endif
+
+    set u = null
+    set k = null
+endfunction
+
+function Quest_OnCast takes nothing returns nothing
+    local unit u
+    local player p
+    local integer pid
+    
+    set u = GetSpellAbilityUnit()
+    
+    if u == null then
+        return
+    endif
+    
+    set p = GetOwningPlayer(u)
+    set pid = GetPlayerId(p) + 1
+    
+    if (IsUnitType(u, UNIT_TYPE_HERO)) and (udg_integers07[pid] == 4) then
+        set udg_integers12[pid] = udg_integers12[pid] + 1
+        if udg_integers12[pid] >= 5 then
+            call Quest_GiveReward_Normal()
+        endif
+    endif
+    set u = null
+endfunction
+
+function Quest_OnTrain takes nothing returns nothing
+    local unit u
+    local player p
+    local integer pid
+    
+    set u = GetTrainedUnit()
+    
+    if u == null then
+        return
+    endif
+    
+    set p = GetOwningPlayer(u)
+    set pid = GetPlayerId(p) + 1
+    
+    if (udg_integers07[pid] == 5) then
+        set udg_integers13[pid] = udg_integers13[pid] + 1
+        if udg_integers13[pid] >= 8 then
+            call Quest_GiveReward_Normal()
+        endif
+    endif
+    set u = null
+endfunction
+
+function Quest_OnPawn takes nothing returns nothing
+    local unit u
+    local player p
+    local integer pid
+    
+    set u = GetTriggerUnit()
+    
+    if u == null then
+        return
+    endif
+    
+    set p = GetOwningPlayer(u)
+    set pid = GetPlayerId(p) + 1
+    
+    if (udg_integers07[pid] == 10) then
+        set udg_integers18[pid] = udg_integers18[pid] + 1
+        if udg_integers18[pid] >= 4 then
+            call Quest_GiveReward_Pawn()
+        endif
+    endif
+    set u = null
+endfunction
+
+// ======================================================================
+// INIT COMPLETO
+// ======================================================================
+function InitTrig_Quest_System takes nothing returns nothing
+    local integer i
+    
+    set i = 0
+
+    // 187: mensaje del sistema
+    set udg_trigger187 = CreateTrigger()
+    call TriggerAddAction(udg_trigger187, function Trig_Quest_System_Message_Actions)
+
+    // 188: -CMD
+    set udg_trigger188 = CreateTrigger()
+    loop
+        exitwhen i > 9
+        call TriggerRegisterPlayerChatEvent(udg_trigger188, Player(i), "-CMD", true)
+        set i = i + 1
+    endloop
+    call TriggerAddAction(udg_trigger188, function Trig_Qcmds_Actions)
+
+    // 189: -S (deshabilitado al inicio; se habilita con 187)
+    set udg_trigger189 = CreateTrigger()
+    call DisableTrigger(udg_trigger189)
+    set i = 0
+    loop
+        exitwhen i > 9
+        call TriggerRegisterPlayerChatEvent(udg_trigger189, Player(i), "-S", true)
+        set i = i + 1
+    endloop
+    call TriggerAddAction(udg_trigger189, function Trig_Quest_Status_Command_Actions)
+
+    // 190: -Q (deshabilitado al inicio)
+    set udg_trigger190 = CreateTrigger()
+    call DisableTrigger(udg_trigger190)
+    set i = 0
+    loop
+        exitwhen i > 9
+        call TriggerRegisterPlayerChatEvent(udg_trigger190, Player(i), "-Q", true)
+        set i = i + 1
+    endloop
+    call TriggerAddAction(udg_trigger190, function Trig_Quest_Command_Actions)
+
+    // 191: -M (deshabilitado al inicio)
+    set udg_trigger191 = CreateTrigger()
+    call DisableTrigger(udg_trigger191)
+    set i = 0
+    loop
+        exitwhen i > 9
+        call TriggerRegisterPlayerChatEvent(udg_trigger191, Player(i), "-M", true)
+        set i = i + 1
+    endloop
+    call TriggerAddAction(udg_trigger191, function Trig_Myquest_Command_Actions)
+
+    // 192: -C (deshabilitado al inicio)
+    set udg_trigger192 = CreateTrigger()
+    call DisableTrigger(udg_trigger192)
+    set i = 0
+    loop
+        exitwhen i > 9
+        call TriggerRegisterPlayerChatEvent(udg_trigger192, Player(i), "-C", true)
+        set i = i + 1
+    endloop
+    call TriggerAddAction(udg_trigger192, function Trig_Quest_cancel_command_Actions)
+
+    // 193: muertes
+    set udg_trigger193 = CreateTrigger()
+    call TriggerRegisterAnyUnitEventBJ(udg_trigger193, EVENT_PLAYER_UNIT_DEATH)
+    call TriggerAddAction(udg_trigger193, function Quest_OnUnitDeath)
+
+    // 200: casteo
+    set udg_trigger200 = CreateTrigger()
+    call TriggerRegisterAnyUnitEventBJ(udg_trigger200, EVENT_PLAYER_UNIT_SPELL_CAST)
+    call TriggerAddAction(udg_trigger200, function Quest_OnCast)
+
+    // 201: entrenar unidad
+    set udg_trigger201 = CreateTrigger()
+    call TriggerRegisterAnyUnitEventBJ(udg_trigger201, EVENT_PLAYER_UNIT_TRAIN_FINISH)
+    call TriggerAddAction(udg_trigger201, function Quest_OnTrain)
+
+    // 202: vender ítem (P.A.W.N)
+    set udg_trigger202 = CreateTrigger()
+    call TriggerRegisterAnyUnitEventBJ(udg_trigger202, EVENT_PLAYER_UNIT_PAWN_ITEM)
+    call TriggerAddAction(udg_trigger202, function Quest_OnPawn)
+endfunction
